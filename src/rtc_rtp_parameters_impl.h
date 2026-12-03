@@ -94,6 +94,30 @@ class RTCRtcpParametersImpl : public RTCRtcpParameters {
   webrtc::RtcpParameters rtcp_parameters_;
 };
 
+class RTCRtpFecProtectionImpl : public RTCRtpFecProtection {
+ public:
+  RTCRtpFecProtectionImpl() = default;
+  explicit RTCRtpFecProtectionImpl(webrtc::RtpFecProtection fec_protection);
+
+  RTCFecProtectionMode mode() override;
+  void set_mode(RTCFecProtectionMode value) override;
+  double protection_factor() override;
+  void set_protection_factor(double value) override;
+  bool has_key_frame_protection_factor() override;
+  double key_frame_protection_factor() override;
+  void set_key_frame_protection_factor(double value) override;
+  void clear_key_frame_protection_factor() override;
+  bool has_max_fec_frames() override;
+  int max_fec_frames() override;
+  void set_max_fec_frames(int value) override;
+  void clear_max_fec_frames() override;
+
+  webrtc::RtpFecProtection fec_protection();
+
+ private:
+  webrtc::RtpFecProtection fec_protection_;
+};
+
 class RTCRtpParametersImpl : public RTCRtpParameters {
  public:
   RTCRtpParametersImpl(webrtc::RtpParameters rtp_parameters);
@@ -123,6 +147,9 @@ class RTCRtpParametersImpl : public RTCRtpParameters {
   virtual RTCDegradationPreference GetDegradationPreference() override;
   virtual void SetDegradationPreference(
       RTCDegradationPreference value) override;
+
+  scoped_refptr<RTCRtpFecProtection> fec_protection() override;
+  void set_fec_protection(scoped_refptr<RTCRtpFecProtection> value) override;
 
   webrtc::RtpParameters rtp_parameters();
 

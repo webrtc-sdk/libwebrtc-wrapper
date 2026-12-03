@@ -266,6 +266,109 @@ void RTCRtpParametersImpl::SetDegradationPreference(
   }
 }
 
+scoped_refptr<RTCRtpFecProtection> RTCRtpParametersImpl::fec_protection() {
+  if (!rtp_parameters_.fec_protection.has_value()) {
+    return nullptr;
+  }
+  return new RefCountedObject<RTCRtpFecProtectionImpl>(
+      rtp_parameters_.fec_protection.value());
+}
+
+void RTCRtpParametersImpl::set_fec_protection(
+    scoped_refptr<RTCRtpFecProtection> value) {
+  if (!value) {
+    rtp_parameters_.fec_protection = std::nullopt;
+    return;
+  }
+  rtp_parameters_.fec_protection =
+      static_cast<RTCRtpFecProtectionImpl*>(value.get())->fec_protection();
+}
+
+LIB_WEBRTC_API scoped_refptr<RTCRtpFecProtection>
+RTCRtpFecProtection::Create() {
+  return new RefCountedObject<RTCRtpFecProtectionImpl>();
+}
+
+RTCRtpFecProtectionImpl::RTCRtpFecProtectionImpl(
+    webrtc::RtpFecProtection fec_protection)
+    : fec_protection_(fec_protection) {}
+
+webrtc::RtpFecProtection RTCRtpFecProtectionImpl::fec_protection() {
+  return fec_protection_;
+}
+
+RTCFecProtectionMode RTCRtpFecProtectionImpl::mode() {
+  switch (fec_protection_.mode) {
+    case webrtc::RtpFecProtection::Mode::kAdaptive:
+      return RTCFecProtectionMode::kAdaptive;
+    case webrtc::RtpFecProtection::Mode::kFixed:
+      return RTCFecProtectionMode::kFixed;
+    case webrtc::RtpFecProtection::Mode::kMinimum:
+      return RTCFecProtectionMode::kMinimum;
+    case webrtc::RtpFecProtection::Mode::kDisabled:
+      return RTCFecProtectionMode::kDisabled;
+  }
+  return RTCFecProtectionMode::kAdaptive;
+}
+
+void RTCRtpFecProtectionImpl::set_mode(RTCFecProtectionMode value) {
+  switch (value) {
+    case RTCFecProtectionMode::kAdaptive:
+      fec_protection_.mode = webrtc::RtpFecProtection::Mode::kAdaptive;
+      break;
+    case RTCFecProtectionMode::kFixed:
+      fec_protection_.mode = webrtc::RtpFecProtection::Mode::kFixed;
+      break;
+    case RTCFecProtectionMode::kMinimum:
+      fec_protection_.mode = webrtc::RtpFecProtection::Mode::kMinimum;
+      break;
+    case RTCFecProtectionMode::kDisabled:
+      fec_protection_.mode = webrtc::RtpFecProtection::Mode::kDisabled;
+      break;
+  }
+}
+
+double RTCRtpFecProtectionImpl::protection_factor() {
+  return fec_protection_.protection_factor;
+}
+
+void RTCRtpFecProtectionImpl::set_protection_factor(double value) {
+  fec_protection_.protection_factor = value;
+}
+
+bool RTCRtpFecProtectionImpl::has_key_frame_protection_factor() {
+  return fec_protection_.key_frame_protection_factor.has_value();
+}
+
+double RTCRtpFecProtectionImpl::key_frame_protection_factor() {
+  return fec_protection_.key_frame_protection_factor.value_or(
+      fec_protection_.protection_factor);
+}
+
+void RTCRtpFecProtectionImpl::set_key_frame_protection_factor(double value) {
+  fec_protection_.key_frame_protection_factor = value;
+}
+
+void RTCRtpFecProtectionImpl::clear_key_frame_protection_factor() {
+  fec_protection_.key_frame_protection_factor = std::nullopt;
+}
+
+bool RTCRtpFecProtectionImpl::has_max_fec_frames() {
+  return fec_protection_.max_fec_frames.has_value();
+}
+
+int RTCRtpFecProtectionImpl::max_fec_frames() {
+  return fec_protection_.max_fec_frames.value_or(0);
+}
+
+void RTCRtpFecProtectionImpl::set_max_fec_frames(int value) {
+  fec_protection_.max_fec_frames = value;
+}
+
+void RTCRtpFecProtectionImpl::clear_max_fec_frames() {
+  fec_protection_.max_fec_frames = std::nullopt;
+}
+
 RTCRtcpParametersImpl::RTCRtcpParametersImpl(
     webrtc::RtcpParameters rtcp_parameters)
     : rtcp_parameters_(rtcp_parameters) {}
