@@ -45,6 +45,13 @@ struct RTCDesktopCapturerOptions {
    * border stays. RTCDesktopCapturer::IsCaptureBorderHidden() tells which.
    */
   bool wgc_border_required = true;
+
+  /**
+   * Scale frames down to fit within this size, keeping their aspect ratio,
+   * like browsers do for getDisplayMedia's width and height. 0 means no limit.
+   */
+  int max_width = 0;
+  int max_height = 0;
 };
 
 class RTCDesktopDevice : public RefCountInterface {

@@ -155,7 +155,9 @@ RTCDesktopCapturerImpl::RTCDesktopCapturerImpl(
       source_id_(source_id),
       signaling_thread_(signaling_thread),
       source_(source),
-      focus_window_(options.focus_window) {
+      focus_window_(options.focus_window),
+      max_width_(options.max_width),
+      max_height_(options.max_height) {
   RTC_DCHECK(thread_);
   type_ = type;
   thread_->Start();
@@ -383,8 +385,7 @@ void RTCDesktopCapturerImpl::OnCaptureResult(
 #endif
                           width, height, libyuv::kRotate0, libyuv::FOURCC_ARGB);
 
-    OnFrame(webrtc::VideoFrame(i420_buffer_, 0, webrtc::TimeMillis(),
-                               webrtc::kVideoRotation_0));
+    DeliverI420Frame();
   }
 #ifdef WEBRTC_WIN
   __except (filterException(GetExceptionCode(), GetExceptionInformation())) {
@@ -417,7 +418,29 @@ void RTCDesktopCapturerImpl::OnWgcFrame(const webrtc::DesktopFrame& frame) {
                      i420_buffer_->StrideY(), i420_buffer_->MutableDataU(),
                      i420_buffer_->StrideU(), i420_buffer_->MutableDataV(),
                      i420_buffer_->StrideV(), width, height);
-  OnFrame(webrtc::VideoFrame(i420_buffer_, 0, webrtc::TimeMillis(),
+  DeliverI420Frame();
+}
+
+void RTCDesktopCapturerImpl::DeliverI420Frame() {
+  webrtc::scoped_refptr<webrtc::I420Buffer> buffer = i420_buffer_;
+  const int width = buffer->width();
+  const int height = buffer->height();
+  double scale = 1;
+  if (max_width_ > 0 && width > max_width_) {
+    scale = std::min(scale, static_cast<double>(max_width_) / width);
+  }
+  if (max_height_ > 0 && height > max_height_) {
+    scale = std::min(scale, static_cast<double>(max_height_) / height);
+  }
+  if (scale < 1) {
+    // A new buffer for each frame, as the last may still be encoding. Even
+    // sizes, as I420 halves the chroma planes.
+    buffer = webrtc::I420Buffer::Create(
+        std::max(2, static_cast<int>(width * scale) & ~1),
+        std::max(2, static_cast<int>(height * scale) & ~1));
+    buffer->ScaleFrom(*i420_buffer_);
+  }
+  OnFrame(webrtc::VideoFrame(buffer, 0, webrtc::TimeMillis(),
                              webrtc::kVideoRotation_0));
 }
 

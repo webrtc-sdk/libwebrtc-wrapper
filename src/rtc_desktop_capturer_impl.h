@@ -78,6 +78,8 @@ class RTCDesktopCapturerImpl : public RTCDesktopCapturer,
   void CaptureFrame();
   // Converts a frame from the Windows.Graphics.Capture capturer.
   void OnWgcFrame(const webrtc::DesktopFrame& frame);
+  // Sends i420_buffer_ on, scaled down to fit the maximum size.
+  void DeliverI420Frame();
   webrtc::DesktopCaptureOptions options_;
   std::unique_ptr<webrtc::DesktopCapturer> capturer_;
   std::unique_ptr<webrtc::Thread> thread_;
@@ -96,6 +98,8 @@ class RTCDesktopCapturerImpl : public RTCDesktopCapturer,
   uint32_t w_ = 0;
   uint32_t h_ = 0;
   bool focus_window_ = true;
+  int max_width_ = 0;
+  int max_height_ = 0;
   // Whether capturer_ captures with Windows.Graphics.Capture. Set on thread_
   // in the constructor.
   bool use_wgc_ = false;
