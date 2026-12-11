@@ -18,6 +18,7 @@
 
 #include "internal/jpeg_util.h"
 #include "rtc_base/checks.h"
+#include "rtc_base/logging.h"
 #include "third_party/libyuv/include/libyuv.h"
 
 #ifdef WEBRTC_WIN
@@ -42,9 +43,15 @@ RTCDesktopMediaListImpl::RTCDesktopMediaListImpl(DesktopType type,
   options_.set_allow_directx_capturer(true);
 #endif
 #ifdef WEBRTC_LINUX
-  if (type == kScreen) {
-    options_.set_allow_pipewire(true);
-  }
+  // X11 can't capture under Wayland, where PipeWire is the only way to
+  // capture screens and windows.
+  options_.set_allow_pipewire(true);
+#endif
+#if defined(WEBRTC_USE_PIPEWIRE)
+  // With PipeWire, the xdg-desktop-portal picks the source, and the source
+  // list is a placeholder. Starting the capturer would open a portal session
+  // just for it, so the user would be asked again when capture starts.
+  portal_picks_source_ = webrtc::DesktopCapturer::IsRunningUnderWayland();
 #endif
   callback_ = std::make_unique<CallbackProxy>();
   thread_->BlockingCall([this, type] {
@@ -53,7 +60,14 @@ RTCDesktopMediaListImpl::RTCDesktopMediaListImpl(DesktopType type,
     } else {
       capturer_ = webrtc::DesktopCapturer::CreateWindowCapturer(options_);
     }
-    capturer_->Start(callback_.get());
+    if (!capturer_) {
+      // For example under Wayland, when PipeWire couldn't be loaded.
+      RTC_LOG(LS_ERROR) << "RTCDesktopMediaListImpl: no capturer available";
+      return;
+    }
+    if (!portal_picks_source_) {
+      capturer_->Start(callback_.get());
+    }
   });
 }
 
@@ -61,6 +75,9 @@ RTCDesktopMediaListImpl::~RTCDesktopMediaListImpl() { thread_->Stop(); }
 
 int32_t RTCDesktopMediaListImpl::UpdateSourceList(bool force_reload,
                                                   bool get_thumbnail) {
+  if (!capturer_) {
+    return 0;
+  }
   if (force_reload) {
     for (auto source : sources_) {
       if (observer_) {
@@ -158,6 +175,11 @@ int32_t RTCDesktopMediaListImpl::UpdateSourceList(bool force_reload,
 
 bool RTCDesktopMediaListImpl::GetThumbnail(scoped_refptr<MediaSource> source,
                                            bool notify) {
+  // Capturing a thumbnail through the portal would ask the user to pick a
+  // source, so placeholder sources have none.
+  if (!capturer_ || portal_picks_source_) {
+    return false;
+  }
   thread_->PostTask([this, source, notify] {
     MediaSourceImpl* source_impl = static_cast<MediaSourceImpl*>(source.get());
     if (capturer_->SelectSource(source_impl->source_id())) {

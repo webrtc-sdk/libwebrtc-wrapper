@@ -171,9 +171,9 @@ RTCDesktopCapturerImpl::RTCDesktopCapturerImpl(
 #endif
 #endif
 #ifdef WEBRTC_LINUX
-  if (type == kScreen) {
-    options_.set_allow_pipewire(true);
-  }
+  // X11 can't capture under Wayland, where PipeWire is the only way to
+  // capture screens and windows.
+  options_.set_allow_pipewire(true);
 #endif
   const bool showCursor = options.show_cursor;
   const bool wants_borderless = !options.wgc_border_required;
@@ -203,17 +203,23 @@ RTCDesktopCapturerImpl::RTCDesktopCapturerImpl(
 #else
     (void)wants_borderless;
 #endif
-    if (type == kScreen) {
-      if (showCursor) {
-        capturer_ = std::make_unique<webrtc::DesktopAndCursorComposer>(
-            webrtc::DesktopCapturer::CreateScreenCapturer(options_), options_);
-      } else {
-        capturer_ = webrtc::DesktopAndCursorComposer::CreateWithoutMouseCursorMonitor(
-                webrtc::DesktopCapturer::CreateScreenCapturer(options_));
-      }
+    std::unique_ptr<webrtc::DesktopCapturer> capturer =
+        type == kScreen
+            ? webrtc::DesktopCapturer::CreateScreenCapturer(options_)
+            : webrtc::DesktopCapturer::CreateWindowCapturer(options_);
+    if (!capturer) {
+      // For example under Wayland, when PipeWire couldn't be loaded. Start()
+      // then fails rather than crashing.
+      RTC_LOG(LS_ERROR) << "RTCDesktopCapturerImpl: no capturer available";
+      return;
+    }
+    if (type == kScreen && !showCursor) {
+      capturer_ =
+          webrtc::DesktopAndCursorComposer::CreateWithoutMouseCursorMonitor(
+              std::move(capturer));
     } else {
       capturer_ = std::make_unique<webrtc::DesktopAndCursorComposer>(
-          webrtc::DesktopCapturer::CreateWindowCapturer(options_), options_);
+          std::move(capturer), options_);
     }
   });
 }
@@ -253,7 +259,7 @@ RTCDesktopCapturerImpl::CaptureState RTCDesktopCapturerImpl::Start(
     return capture_state_;
   }
 
-  if (fps == 0) {
+  if (!capturer_ || fps == 0) {
     capture_state_ = CS_FAILED;
     return capture_state_;
   }
