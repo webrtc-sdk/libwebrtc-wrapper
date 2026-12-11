@@ -30,6 +30,26 @@ RTCDesktopDeviceImpl::CreateDesktopCapturerWithOptions(
       options);
 }
 
+bool RTCDesktopDeviceImpl::SystemPicksSource() {
+#if defined(WEBRTC_USE_PIPEWIRE)
+  return webrtc::DesktopCapturer::IsRunningUnderWayland();
+#else
+  return false;
+#endif
+}
+
+scoped_refptr<RTCDesktopCapturer>
+RTCDesktopDeviceImpl::CreatePickedDesktopCapturer(
+    const RTCDesktopCapturerOptions& options) {
+  if (!SystemPicksSource()) {
+    return nullptr;
+  }
+  // Without a source ID, the capturer selects nothing, and the system's
+  // picker chooses when it starts.
+  return new RefCountedObject<RTCDesktopCapturerImpl>(
+      kScreen, -1, signaling_thread_, nullptr, options);
+}
+
 scoped_refptr<RTCDesktopMediaList> RTCDesktopDeviceImpl::GetDesktopMediaList(
     DesktopType type) {
   if (desktop_media_lists_.find(type) == desktop_media_lists_.end()) {

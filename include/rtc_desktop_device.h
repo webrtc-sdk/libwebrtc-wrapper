@@ -61,6 +61,21 @@ class RTCDesktopDevice : public RefCountInterface {
       scoped_refptr<MediaSource> source,
       const RTCDesktopCapturerOptions& options) = 0;
 
+  /**
+   * @brief Whether the system shows its own picker for the screen or window
+   *        to capture, like the xdg-desktop-portal under Wayland. Sources
+   *        can't be listed then, so capture with CreatePickedDesktopCapturer().
+   */
+  virtual bool SystemPicksSource() = 0;
+
+  /**
+   * @brief Creates a capturer for the screen or window the user picks in the
+   *        system's picker when capture starts, or null when there's no such
+   *        picker. Its source() is null.
+   */
+  virtual scoped_refptr<RTCDesktopCapturer> CreatePickedDesktopCapturer(
+      const RTCDesktopCapturerOptions& options) = 0;
+
  protected:
   virtual ~RTCDesktopDevice() {}
 };

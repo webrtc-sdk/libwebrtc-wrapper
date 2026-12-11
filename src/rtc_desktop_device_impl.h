@@ -29,6 +29,11 @@ class RTCDesktopDeviceImpl : public RTCDesktopDevice {
       scoped_refptr<MediaSource> source,
       const RTCDesktopCapturerOptions& options) override;
 
+  bool SystemPicksSource() override;
+
+  scoped_refptr<RTCDesktopCapturer> CreatePickedDesktopCapturer(
+      const RTCDesktopCapturerOptions& options) override;
+
  private:
   webrtc::Thread* signaling_thread_ = nullptr;
   std::map<DesktopType, scoped_refptr<RTCDesktopMediaListImpl>>
