@@ -231,6 +231,8 @@ rtc_shared_library("libwebrtc") {
       "src/win/wmf_h265_decoder.h",
       "src/win/wmf_h265_factory.cc",
       "src/win/wmf_h265_factory.h",
+      "src/win/wmf_h265_probe.cc",
+      "src/win/wmf_h265_probe.h",
     ]
     libs += [
       "mfplat.lib",
@@ -264,6 +266,7 @@ rtc_shared_library("libwebrtc") {
     "../api:create_peerconnection_factory",
     "../api:field_trials",
     "../api:libjingle_peerconnection_api",
+    "../api:rtp_parameters",
     "../api/audio_codecs:builtin_audio_decoder_factory",
     "../api/audio_codecs:builtin_audio_encoder_factory",
     "../api/crypto:frame_crypto_transformer",
@@ -283,6 +286,7 @@ rtc_shared_library("libwebrtc") {
     "../rtc_base:threading",
     "../sdk:media_constraints",
     "//third_party/abseil-cpp/absl/memory",
+    "//third_party/abseil-cpp/absl/strings",
     "//third_party/boringssl:boringssl",
     "//third_party/libyuv",
   ]
@@ -334,6 +338,14 @@ rtc_test("libwebrtc_cpp_api_unittests") {
      "test/rtp_parameters.test.cc",
      "test/video_processor.test.cc",
   ]
+
+  if (is_win && !libwebrtc_intel_media_sdk && rtc_use_h265) {
+    sources += [
+      "src/win/wmf_h265_probe.cc",
+      "src/win/wmf_h265_probe.h",
+      "test/wmf_h265_probe.test.cc",
+    ]
+  }
 
   if (is_clang) {
     # See the comment in the "libwebrtc" target above.
