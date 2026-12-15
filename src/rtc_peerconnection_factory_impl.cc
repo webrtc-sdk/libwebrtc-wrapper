@@ -423,6 +423,11 @@ RTCPeerConnectionFactoryImpl::GetRtpSenderCapabilities(
   }
   webrtc::RtpCapabilities rtp_capabilities =
       rtc_peerconnection_factory_->GetRtpSenderCapabilities(type);
+#if defined(WEBRTC_WIN) && defined(RTC_ENABLE_H265) && \
+    !defined(USE_INTEL_MEDIA_SDK)
+  if (type == webrtc::MediaType::VIDEO)
+    webrtc::AppendWmfH265Capability(rtp_capabilities, /*decoding=*/false);
+#endif
   return scoped_refptr<RTCRtpCapabilities>(
       new RefCountedObject<RTCRtpCapabilitiesImpl>(rtp_capabilities));
 }
@@ -433,7 +438,7 @@ RTCPeerConnectionFactoryImpl::GetRtpReceiverCapabilities(
   if (webrtc::Thread::Current() != signaling_thread_.get()) {
     scoped_refptr<RTCRtpCapabilities> capabilities =
         signaling_thread_->BlockingCall([this, media_type] {
-          return GetRtpSenderCapabilities(media_type);
+          return GetRtpReceiverCapabilities(media_type);
         });
     return capabilities;
   }
@@ -450,6 +455,11 @@ RTCPeerConnectionFactoryImpl::GetRtpReceiverCapabilities(
   }
   webrtc::RtpCapabilities rtp_capabilities =
       rtc_peerconnection_factory_->GetRtpReceiverCapabilities(type);
+#if defined(WEBRTC_WIN) && defined(RTC_ENABLE_H265) && \
+    !defined(USE_INTEL_MEDIA_SDK)
+  if (type == webrtc::MediaType::VIDEO)
+    webrtc::AppendWmfH265Capability(rtp_capabilities, /*decoding=*/true);
+#endif
   return scoped_refptr<RTCRtpCapabilities>(
       new RefCountedObject<RTCRtpCapabilitiesImpl>(rtp_capabilities));
 }

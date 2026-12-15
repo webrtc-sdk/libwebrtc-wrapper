@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "api/rtp_parameters.h"
 #include "api/video_codecs/sdp_video_format.h"
 #include "api/video_codecs/video_decoder.h"
 #include "api/video_codecs/video_decoder_factory.h"
@@ -26,6 +27,9 @@ CreateWmfH265EncoderFactory(std::unique_ptr<VideoEncoderFactory> builtin);
 // (via Windows Media Foundation) on top of the builtin decoder factory.
 std::unique_ptr<VideoDecoderFactory>
 CreateWmfH265DecoderFactory(std::unique_ptr<VideoDecoderFactory> builtin);
+
+// Adds late-probed Windows support to the core factory's initial snapshot.
+void AppendWmfH265Capability(RtpCapabilities& capabilities, bool decoding);
 
 }  // namespace webrtc
 
