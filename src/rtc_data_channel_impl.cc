@@ -1,11 +1,35 @@
 #include "rtc_data_channel_impl.h"
 
 namespace libwebrtc {
+namespace {
+
+RTCDataChannelState MapState(webrtc::DataChannelInterface::DataState state) {
+  switch (state) {
+    case webrtc::DataChannelInterface::kConnecting:
+      return RTCDataChannelConnecting;
+    case webrtc::DataChannelInterface::kOpen:
+      return RTCDataChannelOpen;
+    case webrtc::DataChannelInterface::kClosing:
+      return RTCDataChannelClosing;
+    case webrtc::DataChannelInterface::kClosed:
+      return RTCDataChannelClosed;
+  }
+  return RTCDataChannelConnecting;
+}
+
+}  // namespace
 
 RTCDataChannelImpl::RTCDataChannelImpl(
     webrtc::scoped_refptr<webrtc::DataChannelInterface> rtc_data_channel)
     : rtc_data_channel_(rtc_data_channel), crit_sect_(new webrtc::Mutex()) {
   rtc_data_channel_->RegisterObserver(this);
+  // RegisterObserver() does not replay a state change that already happened.
+  // A channel created while the SCTP transport is already ready can be opened
+  // by OnTransportReady() before this observer is installed. Sync the current
+  // state, but do not overwrite a newer value stored by OnStateChange().
+  RTCDataChannelState expected = RTCDataChannelConnecting;
+  state_.compare_exchange_strong(expected,
+                                 MapState(rtc_data_channel_->state()));
   label_ = rtc_data_channel_->label();
 }
 
@@ -42,28 +66,13 @@ int RTCDataChannelImpl::id() const { return rtc_data_channel_->id(); }
 uint64_t RTCDataChannelImpl::buffered_amount() const { return rtc_data_channel_->buffered_amount(); }
 
 void RTCDataChannelImpl::OnStateChange() {
-  webrtc::DataChannelInterface::DataState state = rtc_data_channel_->state();
-  switch (state) {
-    case webrtc::DataChannelInterface::kConnecting:
-      state_ = RTCDataChannelConnecting;
-      break;
-    case webrtc::DataChannelInterface::kOpen:
-      state_ = RTCDataChannelOpen;
-      break;
-    case webrtc::DataChannelInterface::kClosing:
-      state_ = RTCDataChannelClosing;
-      break;
-    case webrtc::DataChannelInterface::kClosed:
-      state_ = RTCDataChannelClosed;
-      break;
-    default:
-      break;
-  }
+  RTCDataChannelState mapped = MapState(rtc_data_channel_->state());
+  state_.store(mapped);
   webrtc::MutexLock(crit_sect_.get());
-  if (observer_) observer_->OnStateChange(state_);
+  if (observer_) observer_->OnStateChange(mapped);
 }
 
-RTCDataChannelState RTCDataChannelImpl::state() { return state_; }
+RTCDataChannelState RTCDataChannelImpl::state() { return state_.load(); }
 
 void RTCDataChannelImpl::OnMessage(const webrtc::DataBuffer& buffer) {
   if (observer_)
